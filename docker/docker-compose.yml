@@ -1,0 +1,42 @@
+services:
+  # Service Base de données MySQL
+  db:
+    image: mysql:8.0
+    container_name: game_analytics_db
+    env_file:
+      - ../.env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Service Application Python (Streamlit + ETL)
+  app:
+    build:
+      context: ..          # On remonte d'un cran pour trouver le Dockerfile
+      dockerfile: Dockerfile
+    container_name: game_analytics_app
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    env_file:
+      - ../.env
+    environment:
+      - DB_HOST=db       # Important : nom du service docker pour la BDD
+      - PYTHONPATH=/app  # <--- LA CORRECTION EST ICI (Pour que Python trouve 'src')
+    volumes:
+      - ../src:/app/src
+      - ../data:/app/data
+
+volumes:
+  mysql_data:
